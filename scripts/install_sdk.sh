@@ -68,6 +68,11 @@ if [ -d /etc/udev/rules.d ]; then
   command -v udevadm >/dev/null && udevadm control --reload-rules 2>/dev/null || true
 fi
 
-VERSION="$(basename "$(dirname "$(find "$TMP" -maxdepth 2 -name install.sh | head -1)")" 2>/dev/null || true)"
-echo "Installed ${VERSION:-Huateng SDK} ($ARCH) to $PREFIX"
+# Version from the archive name (e.g. linuxSDK_V2.1.0.49(...).tar.gz); the download is V2.1.0.49 (checked above)
+if [ $# -ge 1 ]; then
+  VERSION="$(basename "$ARCHIVE" | grep -o 'V[0-9][0-9.]*[0-9]' | head -1 || true)"
+else
+  VERSION="V2.1.0.49"
+fi
+echo "Installed Huateng SDK ${VERSION:-(unknown version)} ($ARCH) to $PREFIX"
 echo "Build the driver as described in README.md (catkin or colcon)."
