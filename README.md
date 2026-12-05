@@ -97,7 +97,9 @@ Most important keys: `TriggerMode` (`Continuous` / `Software` / `Hardware`), `Tr
 
 For LiDAR-camera fusion (e.g. [FAST-LIVO2](https://github.com/hku-mars/FAST-LIVO2)) the image stamps must be in
 the LiDAR's clock. The hardware sync scheme is the one of [LIV_handhold](https://github.com/xuankuzcr/LIV_handhold)
-(HKU MARS): an STM32 sends PPS + GPRMC to the LiDAR and triggers the camera on the same 100 ms grid.
+(HKU MARS): an STM32 sends PPS + GPRMC to the LiDAR and triggers the camera on the same 100 ms grid. The shared
+memory `timeshare` comes from the HKU MARS fork of the Livox driver; what each fork changed is listed under
+[Where `timeshare` comes from](#where-timeshare-comes-from).
 
 **Needed**
 - the MCU firmware and wiring from LIV_handhold (`stm32_timersync-open/`, PPS via RS485 for the Livox Avia)
@@ -158,5 +160,14 @@ stamp logic with lost images, latency, clock drift and an MCU restart).
 - LiDAR time sync: hardware scheme, MCU firmware and the `timeshare` format (`{int64 high; int64 low;}`) from
   [LIV_handhold](https://github.com/xuankuzcr/LIV_handhold) (GPL-3.0). Only the data layout is shared, no code is
   copied; the matching LiDAR driver is in the fork [Moritz1093/LIV_handhold](https://github.com/Moritz1093/LIV_handhold).
+
+### Where `timeshare` comes from
+
+| Step | Repository | What it adds to the LiDAR driver |
+|---|---|---|
+| 1. Original | [Livox-SDK/livox_ros_driver](https://github.com/Livox-SDK/livox_ros_driver) (MIT) | Livox Avia driver (Livox SDK 1, ROS 1) with GPRMC time sync over a serial port |
+| 2. HKU MARS fork | [LIV_handhold](https://github.com/xuankuzcr/LIV_handhold) (GPL-3.0; formerly `sheng00125/LIV_handhold`, the handheld device linked from [hku-mars/FAST-LIVO](https://github.com/hku-mars/FAST-LIVO)) | Shared memory file `timeshare` (`$HOME/timeshare`): `low` = start of each LiDAR frame (CustomMsg only), read by their camera driver `mvs_ros_driver`. GPRMC from the STM32 accepted despite a wrong checksum (GPS and SDK packet checks always pass), serial port timeout 2 s → ~33 min, RMC sentences printed |
+| 3. Fork Moritz1093 | [Moritz1093/LIV_handhold](https://github.com/Moritz1093/LIV_handhold) (GPL-3.0) | `high` = host time of the write (seqlock: `high`=0, `low`, `high`), so a camera driver can estimate the host ↔ LiDAR clock offset; written for all `xfer_format`s; path as parameter `timeshare_path` (`$HOME` instead of `getlogin()`, works in Docker); no `O_TRUNC` (no SIGBUS for a reader that already mapped it); check for an empty config path; missing serial port logged at most every 10 s. Readers that only use `low` keep working |
+| 4. This driver | (MIT) | Reads `timeshare` with the same `timeshare.h` layout, no LiDAR driver code |
 - Huateng Vision / MindVision SDK: closed source, property of the manufacturer, not included and not covered by the
   MIT license.
